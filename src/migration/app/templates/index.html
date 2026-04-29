@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Migration Flock Planner</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}">
+</head>
+<body>
+  <header class="hero">
+    <p class="eyebrow">Ornithology × group travel</p>
+    <h1>Migration Flock Planner</h1>
+    <p>Turn traveler wishlists, date windows, budgets, energy and constraints into a bird-migration-inspired flyway with stopovers, V-formation leadership rotation, partial migrations, readiness and fairness scores.</p>
+  </header>
+
+  <main class="layout">
+    <section class="card form-card">
+      <h2>Build a flock plan</h2>
+      <p class="hint">Traveler format: <code>name|dest1,dest2|budget|energy(1-5)|interests|constraints|available_start|available_end|join_date|leave_date</code></p>
+      <p class="hint">Destination format: <code>name|cost_per_day|recommended_days|tags|rest_quality(1-5)|season_start|season_end</code></p>
+      {% if error %}<div class="error"><strong>Could not plan:</strong> {{ error }}</div>{% endif %}
+      <form method="post" action="/plan">
+        <div class="grid-two">
+          <label>Trip start <input type="date" name="trip_start" value="{{ form.trip_start }}" required></label>
+          <label>Trip end <input type="date" name="trip_end" value="{{ form.trip_end }}" required></label>
+        </div>
+        <label>Bird profiles
+          <textarea name="travelers_text" rows="8" required>{{ form.travelers_text }}</textarea>
+        </label>
+        <label>Candidate stopovers
+          <textarea name="destinations_text" rows="7" required>{{ form.destinations_text }}</textarea>
+        </label>
+        <button type="submit">Find the flock flyway</button>
+      </form>
+    </section>
+
+    {% if plan %}
+    <section class="card results">
+      <div class="score-row">
+        <div><span>{{ plan.readiness_score }}</span><small>Readiness</small></div>
+        <div><span>{{ plan.fairness_score }}</span><small>Fairness</small></div>
+        <div><span>{{ plan.alignment_score }}</span><small>Magnetic alignment</small></div>
+      </div>
+      <h2>Flyway</h2>
+      <p class="flyway">{{ " → ".join(plan.flyway) }}</p>
+      <p><strong>Budget:</strong> {{ plan.budget_status }} (${{ "%.2f"|format(plan.estimated_total_cost) }})</p>
+      <p><strong>Zugunruhe countdown:</strong> {{ plan.zugunruhe_countdown_days }} days until departure.</p>
+
+      <h3>Stopovers</h3>
+      {% for stop in plan.stopovers %}
+      <article class="stop">
+        <h4>{{ stop.destination }} <small>{{ stop.start }}–{{ stop.end }}</small></h4>
+        <p><strong>V-formation leader:</strong> {{ stop.leader }} · <strong>Nights:</strong> {{ stop.nights }} · <strong>Alignment:</strong> {{ stop.alignment_score }}</p>
+        <p><strong>Active birds:</strong> {{ stop.active_travelers|join(', ') }}</p>
+        {% if stop.rest_day %}<p class="badge">Rest-day stopover recommended</p>{% endif %}
+        {% for note in stop.notes %}<p class="note">{{ note }}</p>{% endfor %}
+      </article>
+      {% endfor %}
+
+      <h3>Leadership rotation</h3>
+      <ul>{% for leader, legs in plan.leadership_rotation.items() %}<li>{{ leader }} leads {{ legs|join(', ') }}</li>{% endfor %}</ul>
+
+      {% if plan.partial_migrations %}
+      <h3>Partial migrations</h3>
+      <ul>{% for name, description in plan.partial_migrations.items() %}<li>{{ name }}: {{ description }}</li>{% endfor %}</ul>
+      {% endif %}
+
+      {% if plan.warnings %}
+      <h3>Warnings</h3>
+      <ul class="warnings">{% for warning in plan.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+      {% endif %}
+
+      <h3>Exportable itinerary summary</h3>
+      <pre>{{ plan.itinerary_markdown }}</pre>
+      <p><a href="/export">Download sample plaintext export</a> · <a href="/api/sample">View sample JSON input</a></p>
+    </section>
+    {% endif %}
+  </main>
+</body>
+</html>
